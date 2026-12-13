@@ -8,6 +8,14 @@ import './Home.css';
 const MESES_NOMBRES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const CAT_COLORS = ['#F07F12','#A291D0','#4A9EF5','#52C77A','#F5C842','#FF6B6B','#4DD0E1','#FF8A65','#BA68C8','#81C784','#E57373','#64B5F6'];
 
+const CATEGORIA_DEUDAS = 'Deudas';
+
+// Fecha local en formato YYYY-MM-DD (toISOString usa UTC y en Chile puede adelantar el día)
+const hoyLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const catColor = name => {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
@@ -82,6 +90,13 @@ const Finanzas = ({ categoriasIngreso = [], categoriasEgreso = [], tarjetas = []
   const [transacciones, setTransacciones] = useState([]);
   const [metas, setMetas]   = useState([]);
   const [deseos, setDeseos] = useState([]);
+  const [presupuesto, setPresupuesto] = useState({});
+  const [isPresupuestoModalOpen, setIsPresupuestoModalOpen] = useState(false);
+  const [presupuestoForm, setPresupuestoForm] = useState({});
+  const [deudas, setDeudas] = useState([]);
+  const [isDeudaModalOpen, setIsDeudaModalOpen] = useState(false);
+  const [newDeudaForm, setNewDeudaForm] = useState({ nombre: '', acreedor: '', montoCuota: '', cuotas: 12, pagadas: 0, categoria: CATEGORIA_DEUDAS });
+  const [confirmDeleteDeudaId, setConfirmDeleteDeudaId] = useState(null);
   const [periodo, setPeriodo] = useState(() => {
     const h = new Date();
     return { tipo: 'mes', mes: h.getMonth(), año: h.getFullYear() };
@@ -93,7 +108,9 @@ const Finanzas = ({ categoriasIngreso = [], categoriasEgreso = [], tarjetas = []
     const unTx    = onSnapshot(query(collection(db, 'usuarios', uid, 'transacciones'), orderBy('fecha', 'desc')), s => setTransacciones(s.docs.map(d => ({ id: d.id, ...d.data() }))));
     const unMetas  = onSnapshot(query(collection(db, 'usuarios', uid, 'metas')),  s => setMetas(s.docs.map(d => ({ id: d.id, ...d.data() }))));
     const unDeseos = onSnapshot(query(collection(db, 'usuarios', uid, 'deseos')), s => setDeseos(s.docs.map(d => ({ id: d.id, ...d.data() }))));
-    return () => { unTx(); unMetas(); unDeseos(); };
+    const unDeudas = onSnapshot(query(collection(db, 'usuarios', uid, 'deudas'), orderBy('createdAt', 'asc')), s => setDeudas(s.docs.map(d => ({ id: d.id, ...d.data() }))));
+    const unUser   = onSnapshot(doc(db, 'usuarios', uid), s => setPresupuesto(s.data()?.presupuesto || {}));
+    return () => { unTx(); unMetas(); unDeseos(); unDeudas(); unUser(); };
   }, []);
 
   // ── Transacciones filtradas por período ───────────────────
@@ -122,6 +139,33 @@ const Finanzas = ({ categoriasIngreso = [], categoriasEgreso = [], tarjetas = []
   const egresosChart   = txFiltradas.filter(t => t.tipo === 'egreso');
 
   const formatCurrency = v => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0 }).format(v);
+
+  // ── Presupuesto del mes: presupuestado vs gastado por categoría ──
+  const filasPresupuesto = useMemo(() => {
+    const gastado = {};
+    egresosChart.forEach(tx => { gastado[tx.categoria] = (gastado[tx.categoria] || 0) + tx.monto; });
+    const cats = new Set([...Object.keys(presupuesto).filter(c => presupuesto[c] > 0), ...Object.keys(gastado)]);
+    return [...cats]
+      .map(cat => ({ cat, presupuestado: presupuesto[cat] || 0, gastado: gastado[cat] || 0 }))
+      .sort((a, b) => (b.presupuestado - a.presupuestado) || (b.gastado - a.gastado));
+  }, [egresosChart, presupuesto]);
+  const totalPresupuestado = filasPresupuesto.reduce((s, f) => s + f.presupuestado, 0);
+  const totalGastadoMes    = filasPresupuesto.reduce((s, f) => s + f.gastado, 0);
+
+  // Categorías que se pueden presupuestar: las de egreso, las usadas por deudas y las ya presupuestadas
+  const categoriasPresupuestables = useMemo(() => [...new Set([
+    ...categoriasEgreso,
+    CATEGORIA_DEUDAS,
+    ...deudas.map(d => d.categoria).filter(Boolean),
+    ...Object.keys(presupuesto),
+  ])], [categoriasEgreso, deudas, presupuesto]);
+
+  // ── Deudas ──
+  const resumenDeuda = d => {
+    const pagadas = (d.cuotasEstado || []).filter(Boolean).length;
+    return { pagadas, pendiente: (d.cuotas - pagadas) * d.montoCuota, total: d.cuotas * d.montoCuota };
+  };
+  const totalDeudaPendiente = deudas.reduce((s, d) => s + resumenDeuda(d).pendiente, 0);
 
   const irMes = d => setPeriodo(p => {
     let mes = p.mes + d, año = p.año;
@@ -183,8 +227,89 @@ const Finanzas = ({ categoriasIngreso = [], categoriasEgreso = [], tarjetas = []
 
   const eliminarTx = async id => {
     if (!auth.currentUser) return;
-    await deleteDoc(doc(db, 'usuarios', auth.currentUser.uid, 'transacciones', id));
+    const uid = auth.currentUser.uid;
+    const tx = transacciones.find(t => t.id === id);
+    await deleteDoc(doc(db, 'usuarios', uid, 'transacciones', id));
+    // Si el movimiento era el pago de una cuota, la cuota vuelve a quedar pendiente
+    if (tx?.deudaId) {
+      const deuda = deudas.find(d => d.id === tx.deudaId);
+      if (deuda && deuda.cuotasEstado?.[tx.cuotaIndex]) {
+        const ns = [...deuda.cuotasEstado]; ns[tx.cuotaIndex] = false;
+        await updateDoc(doc(db, 'usuarios', uid, 'deudas', deuda.id), { cuotasEstado: ns, completada: false });
+      }
+    }
     setConfirmDeleteTxId(null);
+  };
+
+  // ── Presupuesto ──
+  const abrirModalPresupuesto = () => {
+    const form = {};
+    categoriasPresupuestables.forEach(c => { form[c] = presupuesto[c] ? String(presupuesto[c]) : ''; });
+    setPresupuestoForm(form);
+    setIsPresupuestoModalOpen(true);
+  };
+
+  const handleSavePresupuesto = async () => {
+    if (!auth.currentUser) return;
+    const limpio = {};
+    Object.entries(presupuestoForm).forEach(([cat, val]) => {
+      const n = parseFloat(val);
+      if (n > 0) limpio[cat] = n;
+    });
+    try {
+      await updateDoc(doc(db, 'usuarios', auth.currentUser.uid), { presupuesto: limpio });
+      setIsPresupuestoModalOpen(false);
+    } catch (e) { console.error(e); alert('Error al guardar el presupuesto.'); }
+  };
+
+  // ── Deudas ──
+  const handleCreateDeuda = async () => {
+    const montoCuota = parseFloat(newDeudaForm.montoCuota);
+    const cuotas = parseInt(newDeudaForm.cuotas) || 0;
+    const pagadas = Math.min(Math.max(parseInt(newDeudaForm.pagadas) || 0, 0), cuotas);
+    if (!newDeudaForm.nombre || !(montoCuota > 0) || cuotas < 1) return alert('El nombre, el monto de la cuota y el número de cuotas son obligatorios.');
+    if (!auth.currentUser) return;
+    try {
+      await addDoc(collection(db, 'usuarios', auth.currentUser.uid, 'deudas'), {
+        nombre: newDeudaForm.nombre, acreedor: newDeudaForm.acreedor,
+        montoCuota, cuotas,
+        cuotasEstado: Array.from({ length: cuotas }, (_, i) => i < pagadas),
+        categoria: newDeudaForm.categoria || CATEGORIA_DEUDAS,
+        completada: pagadas === cuotas,
+        createdAt: new Date().toISOString(),
+      });
+      setIsDeudaModalOpen(false);
+      setNewDeudaForm({ nombre: '', acreedor: '', montoCuota: '', cuotas: 12, pagadas: 0, categoria: CATEGORIA_DEUDAS });
+    } catch (e) { console.error(e); alert('Error al guardar la deuda.'); }
+  };
+
+  // Marcar una cuota registra su pago como gasto; desmarcarla borra ese gasto
+  const toggleCuotaDeuda = async (deuda, index) => {
+    if (!auth.currentUser) return;
+    const uid = auth.currentUser.uid;
+    const ns = [...deuda.cuotasEstado];
+    ns[index] = !ns[index];
+    try {
+      if (ns[index]) {
+        await addDoc(collection(db, 'usuarios', uid, 'transacciones'), {
+          tipo: 'egreso', monto: deuda.montoCuota,
+          descripcion: `${deuda.nombre} · cuota ${index + 1}/${deuda.cuotas}`,
+          categoria: deuda.categoria || CATEGORIA_DEUDAS,
+          fecha: hoyLocal(), deudaId: deuda.id, cuotaIndex: index,
+          createdAt: new Date().toISOString(),
+        });
+      } else {
+        const tx = transacciones.find(t => t.deudaId === deuda.id && t.cuotaIndex === index);
+        if (tx) await deleteDoc(doc(db, 'usuarios', uid, 'transacciones', tx.id));
+      }
+      await updateDoc(doc(db, 'usuarios', uid, 'deudas', deuda.id), { cuotasEstado: ns, completada: ns.every(Boolean) });
+    } catch (e) { console.error(e); alert('Error al actualizar la cuota.'); }
+  };
+
+  const eliminarDeuda = async id => {
+    if (!auth.currentUser) return;
+    await deleteDoc(doc(db, 'usuarios', auth.currentUser.uid, 'deudas', id));
+    setConfirmDeleteDeudaId(null);
   };
 
   const handleCreateMeta = async () => {
@@ -277,6 +402,12 @@ const Finanzas = ({ categoriasIngreso = [], categoriasEgreso = [], tarjetas = []
           <span className="finance-label">Ahorro / Inversión</span>
           <span className="finance-val-sub text-yellow">{formatCurrency(totalAhorrado)}</span>
         </div>
+        {deudas.length > 0 && (
+          <div className="finance-savings">
+            <span className="finance-label">Deudas pendientes</span>
+            <span className="finance-val-sub text-expense">{formatCurrency(totalDeudaPendiente)}</span>
+          </div>
+        )}
       </div>
 
       {/* ── Grid principal ─── */}
@@ -344,10 +475,110 @@ const Finanzas = ({ categoriasIngreso = [], categoriasEgreso = [], tarjetas = []
         {/* Columna der */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
 
+          {/* Presupuesto del mes */}
+          <div className="proyecto-card">
+            <div className="proyecto-card-header">
+              <h3>Presupuesto del mes</h3>
+              <button className="btn-add-tarea" style={{ margin: 0 }} onClick={abrirModalPresupuesto}>Editar</button>
+            </div>
+            {periodo.tipo !== 'mes' ? (
+              <p className="chart-empty">El presupuesto se revisa mes a mes. Elige "Este mes" para verlo.</p>
+            ) : filasPresupuesto.length === 0 ? (
+              <p className="chart-empty">Aún no defines tu presupuesto. Presiona "Editar" para asignar un monto a cada categoría.</p>
+            ) : (
+              <div className="presupuesto-list">
+                {filasPresupuesto.map(f => {
+                  const pct = f.presupuestado > 0 ? Math.round((f.gastado / f.presupuestado) * 100) : null;
+                  const color = pct === null || pct > 100 ? 'var(--soma-orange)' : pct >= 85 ? 'var(--soma-yellow)' : 'var(--soma-purple)';
+                  return (
+                    <div key={f.cat} className="presupuesto-row">
+                      <div className="presupuesto-row-header">
+                        <span className="presupuesto-cat" title={f.cat}>{f.cat}</span>
+                        <span className="presupuesto-montos">
+                          {formatCurrency(f.gastado)}{f.presupuestado > 0 && <> / {formatCurrency(f.presupuestado)}</>}
+                        </span>
+                      </div>
+                      <div className="progress-bar-bg">
+                        <div className="progress-bar-fill" style={{ width: `${pct === null ? 100 : Math.min(pct, 100)}%`, backgroundColor: color }} />
+                      </div>
+                      {pct === null && <span className="presupuesto-alerta">Sin presupuesto asignado</span>}
+                      {pct !== null && pct > 100 && <span className="presupuesto-alerta">Te pasaste por {formatCurrency(f.gastado - f.presupuestado)}</span>}
+                    </div>
+                  );
+                })}
+                <div className="presupuesto-total">
+                  <span>Total gastado</span>
+                  <span className={totalGastadoMes > totalPresupuestado ? 'text-expense' : ''}>
+                    {formatCurrency(totalGastadoMes)} / {formatCurrency(totalPresupuestado)}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Gráfico */}
           <div className="proyecto-card">
             <div className="proyecto-card-header"><h3>Gastos por categoría</h3></div>
             <DonutChart egresos={egresosChart} formatCurrency={formatCurrency} />
+          </div>
+
+          {/* Deudas */}
+          <div className="proyecto-card">
+            <div className="proyecto-card-header"><h3>Deudas</h3></div>
+            <div className="deseos-grid">
+              {deudas.length === 0 && <p className="chart-empty">Sin deudas registradas.</p>}
+              {deudas.map(deuda => {
+                const { pagadas, pendiente, total } = resumenDeuda(deuda);
+                const progreso = Math.round((pagadas / deuda.cuotas) * 100);
+                return (
+                  <div key={deuda.id} className={`deseo-card ${deuda.completada ? 'completada' : ''}`}>
+                    <div className="deseo-card-header">
+                      <div className="deseo-title-group">
+                        <h4>{deuda.nombre}</h4>
+                        {deuda.acreedor && <span className="deseo-modelo">{deuda.acreedor}</span>}
+                      </div>
+                      <div className="link-actions">
+                        {confirmDeleteDeudaId === deuda.id ? (
+                          <div className="confirm-delete-inline">
+                            <span>¿Eliminar?</span>
+                            <button className="btn-confirm-yes" onClick={() => eliminarDeuda(deuda.id)}>Sí</button>
+                            <button className="btn-confirm-no" onClick={() => setConfirmDeleteDeudaId(null)}>No</button>
+                          </div>
+                        ) : (
+                          <button className="btn-icon-action delete-icon" title="Eliminar deuda" onClick={() => setConfirmDeleteDeudaId(deuda.id)}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="deseo-progreso-row">
+                      <span className="deseo-cuota-info">{pagadas} de {deuda.cuotas} cuotas · {formatCurrency(deuda.montoCuota)}/mes</span>
+                      {pendiente > 0
+                        ? <span className="deseo-pendiente-badge">Faltan {formatCurrency(pendiente)}</span>
+                        : <span className="deuda-pagada-badge">¡Pagada!</span>}
+                    </div>
+                    <div className="proyecto-progress">
+                      <div className="progress-info">
+                        <span>{formatCurrency(total - pendiente)} / {formatCurrency(total)}</span>
+                        <span>{progreso}%</span>
+                      </div>
+                      <div className="progress-bar-bg">
+                        <div className="progress-bar-fill" style={{ width: `${progreso}%`, backgroundColor: 'var(--soma-purple)' }} />
+                      </div>
+                    </div>
+                    <div className="cuotas-grid">
+                      {deuda.cuotasEstado.map((p, i) => (
+                        <label key={i} className="cuota-checkbox-wrapper" title={p ? `Cuota ${i + 1} pagada (desmarcar borra su gasto)` : `Marcar cuota ${i + 1} como pagada (se registra como gasto)`}>
+                          <input type="checkbox" checked={p} onChange={() => toggleCuotaDeuda(deuda, i)} />
+                          <div className="cuota-checkbox-custom">{i + 1}</div>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              <button className="btn-add-subcat" style={{ marginTop: '0.5rem' }} onClick={() => setIsDeudaModalOpen(true)}>+ Nueva deuda</button>
+            </div>
           </div>
 
           {/* Metas */}
@@ -578,6 +809,81 @@ const Finanzas = ({ categoriasIngreso = [], categoriasEgreso = [], tarjetas = []
             <div className="modal-actions">
               <button className="btn-secondary" onClick={() => setIsMetaModalOpen(false)}>Cancelar</button>
               <button className="btn-primary" onClick={handleCreateMeta}>Guardar Meta</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Presupuesto ─── */}
+      {isPresupuestoModalOpen && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <h2>Presupuesto mensual</h2>
+            <p className="modal-ayuda">Cuánto quieres gastar al mes en cada categoría. Deja en blanco las que no quieras controlar.</p>
+            <div className="modal-form presupuesto-modal-list">
+              {categoriasPresupuestables.map(cat => (
+                <div key={cat} className="presupuesto-modal-row">
+                  <label htmlFor={`pres-${cat}`}>{cat}</label>
+                  <input id={`pres-${cat}`} type="number" min="0" placeholder="0" value={presupuestoForm[cat] ?? ''}
+                    onChange={e => setPresupuestoForm(p => ({ ...p, [cat]: e.target.value }))} />
+                </div>
+              ))}
+            </div>
+            <div className="presupuesto-total" style={{ marginBottom: '1.5rem' }}>
+              <span>Total presupuestado</span>
+              <span>{formatCurrency(Object.values(presupuestoForm).reduce((s, v) => s + (parseFloat(v) > 0 ? parseFloat(v) : 0), 0))}</span>
+            </div>
+            <div className="modal-actions">
+              <button className="btn-secondary" onClick={() => setIsPresupuestoModalOpen(false)}>Cancelar</button>
+              <button className="btn-primary" onClick={handleSavePresupuesto}>Guardar presupuesto</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Deuda ─── */}
+      {isDeudaModalOpen && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <h2>Nueva deuda</h2>
+            <div className="modal-form">
+              <div className="input-group">
+                <label>Nombre</label>
+                <input type="text" value={newDeudaForm.nombre} onChange={e => setNewDeudaForm(p => ({ ...p, nombre: e.target.value }))} placeholder="Ej. Repactación Falabella" autoFocus />
+              </div>
+              <div className="input-group">
+                <label>Acreedor (opcional)</label>
+                <input type="text" value={newDeudaForm.acreedor} onChange={e => setNewDeudaForm(p => ({ ...p, acreedor: e.target.value }))} placeholder="Ej. Banco Falabella" />
+              </div>
+              <div className="fecha-inputs-row">
+                <div className="input-group">
+                  <label>Monto de la cuota</label>
+                  <input type="number" min="0" value={newDeudaForm.montoCuota} onChange={e => setNewDeudaForm(p => ({ ...p, montoCuota: e.target.value }))} placeholder="0" />
+                </div>
+                <div className="input-group">
+                  <label>Número de cuotas</label>
+                  <input type="number" min="1" value={newDeudaForm.cuotas} onChange={e => setNewDeudaForm(p => ({ ...p, cuotas: e.target.value }))} />
+                </div>
+              </div>
+              <div className="fecha-inputs-row">
+                <div className="input-group">
+                  <label>Cuotas ya pagadas</label>
+                  <input type="number" min="0" value={newDeudaForm.pagadas} onChange={e => setNewDeudaForm(p => ({ ...p, pagadas: e.target.value }))} />
+                </div>
+                <div className="input-group">
+                  <label>Categoría del pago</label>
+                  <select value={newDeudaForm.categoria} onChange={e => setNewDeudaForm(p => ({ ...p, categoria: e.target.value }))} className="modal-select">
+                    {[...new Set([CATEGORIA_DEUDAS, ...categoriasEgreso])].map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+              <p className="modal-ayuda" style={{ margin: 0 }}>
+                Al marcar una cuota como pagada se registra sola como gasto en esta categoría. Las cuotas ya pagadas no generan gastos.
+              </p>
+            </div>
+            <div className="modal-actions">
+              <button className="btn-secondary" onClick={() => setIsDeudaModalOpen(false)}>Cancelar</button>
+              <button className="btn-primary" onClick={handleCreateDeuda}>Guardar deuda</button>
             </div>
           </div>
         </div>

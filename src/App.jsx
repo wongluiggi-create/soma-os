@@ -8,12 +8,13 @@ import MainLayout from './layouts/MainLayout';
 import Home from './layouts/Home';
 import Configuracion from './layouts/Configuracion';
 import Proyectos from './layouts/Proyectos';
-import Areas from './layouts/Areas';
 import Cursos from './layouts/Cursos';
 import Habitos from './layouts/Habitos';
 import Notas from './layouts/Notas';
 import Finanzas from './layouts/Finanzas';
 import Fitness from './layouts/Fitness';
+import Lectura from './layouts/Lectura';
+import Bienestar from './layouts/Bienestar';
 
 function App() {
   // --- ESTADO DE AUTENTICACIÓN FIREBASE ---
@@ -87,9 +88,10 @@ function App() {
           <Route path="finanzas" element={<Finanzas categoriasIngreso={categoriasIngreso} categoriasEgreso={categoriasEgreso} tarjetas={tarjetas} setTarjetas={setTarjetas} />} />
           <Route path="habitos" element={<Habitos />} />
           <Route path="cursos" element={<Cursos categoriasCursos={categoriasCursos} />} />
-          <Route path="areas" element={<Areas />} />
           <Route path="proyectos" element={<Proyectos />} />
           <Route path="fitness" element={<Fitness peso={peso} estatura={estatura} />} />
+          <Route path="lectura" element={<Lectura />} />
+          <Route path="bienestar" element={<Bienestar />} />
           <Route path="configuracion" element={<Configuracion 
             userName={userName}
             setUserName={setUserName}

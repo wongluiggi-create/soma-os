@@ -167,9 +167,10 @@ const MainLayout = () => {
     { path: '/finanzas', label: 'Finanzas' },
     { path: '/habitos', label: 'Hábitos' },
     { path: '/cursos', label: 'Cursos' },
-    { path: '/areas', label: 'Áreas' },
     { path: '/proyectos', label: 'Proyectos' },
     { path: '/fitness', label: 'Fitness' },
+    { path: '/lectura', label: 'Lectura' },
+    { path: '/bienestar', label: 'Bienestar' },
   ];
 
   return (

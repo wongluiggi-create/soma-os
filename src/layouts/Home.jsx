@@ -51,7 +51,6 @@ const Home = ({ userName }) => {
   const [metas, setMetas] = useState([]);
   const [notas, setNotas] = useState([]);
   const [proyectos, setProyectos] = useState([]);
-  const [areas, setAreas] = useState([]);
   const [habitos, setHabitos] = useState([]);
   const [cursos, setCursos] = useState([]);
 
@@ -75,7 +74,7 @@ const Home = ({ userName }) => {
     const unsubs = [];
 
     // Descargamos las colecciones activas necesarias para el Dashboard
-    const cols = ['transacciones', 'metas', 'notas', 'proyectos', 'areas', 'habitos', 'cursos'];
+    const cols = ['transacciones', 'metas', 'notas', 'proyectos', 'habitos', 'cursos'];
     cols.forEach(c => {
       const q = query(collection(db, 'usuarios', uid, c));
       const unsub = onSnapshot(q, snap => {
@@ -84,7 +83,6 @@ const Home = ({ userName }) => {
         if (c === 'metas') setMetas(data);
         if (c === 'notas') setNotas(data);
         if (c === 'proyectos') setProyectos(data);
-        if (c === 'areas') setAreas(data);
         if (c === 'habitos') setHabitos(data);
         if (c === 'cursos') setCursos(data);
       });
@@ -103,7 +101,7 @@ const Home = ({ userName }) => {
 
   // --- PROCESAMIENTO DE DATOS PARA EL DASHBOARD ---
   
-  // Helper de progreso (Proyectos, Áreas)
+  // Helper de progreso (Proyectos)
   const getProgress = (item) => {
     if (!item.subCategorias || item.subCategorias.length === 0) return 0;
     const progs = item.subCategorias.map(sc => {
@@ -138,9 +136,6 @@ const Home = ({ userName }) => {
 
   const metasAhorro = metas.slice(0, 5);
   const notasPendientes = notas.filter(n => !n.archivada).sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5);
-  const areasVida = areas.filter(a => a.estado === 'en progreso' && !a.archivada).map((a, i) => ({
-    nombre: a.titulo, progreso: getProgress(a), color: colors[(i + 2) % colors.length]
-  })).slice(0, 5);
   
   const habitosHoy = habitos.map(h => ({
     id: h.id, nombre: h.nombre, completado: !!(h.registros && h.registros[todayStr])
@@ -161,8 +156,7 @@ const Home = ({ userName }) => {
   const tareasNotas     = contarTareasPendientes(notas,    false);
   const tareasCursos    = contarTareasPendientes(cursos,   true);
   const tareasProyectos = contarTareasPendientes(proyectos, true);
-  const tareasAreas     = contarTareasPendientes(areas,    true);
-  const totalTareas     = tareasNotas + tareasCursos + tareasProyectos + tareasAreas;
+  const totalTareas     = tareasNotas + tareasCursos + tareasProyectos;
 
   const toggleActivityLevel = async (index) => {
     const newGraph = [...activityGraph];
@@ -218,11 +212,6 @@ const Home = ({ userName }) => {
             <div className="task-stat-module">
               <span className="task-stat-mod-count">{tareasProyectos}</span>
               <span className="task-stat-mod-label">Proyectos</span>
-            </div>
-            <span className="task-stat-divider" />
-            <div className="task-stat-module">
-              <span className="task-stat-mod-count">{tareasAreas}</span>
-              <span className="task-stat-mod-label">Áreas</span>
             </div>
           </div>
         </div>
@@ -438,24 +427,6 @@ const Home = ({ userName }) => {
               </div>
             );
           })()}
-
-          {/* Áreas de la Vida */}
-          <div className="dashboard-card">
-            <h3 className="dashboard-card-title">Balance de Áreas</h3>
-            <div className="limit-items-mobile" style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem', marginTop: '0.5rem' }}>
-              {areasVida.map((area, index) => (
-                <div key={index} className="proyecto-progress">
-                  <div className="progress-info">
-                    <span style={{ color: 'var(--text-primary)', fontSize: '0.85rem' }}>{area.nombre}</span>
-                    <span>{area.progreso}%</span>
-                  </div>
-                  <div className="progress-bar-bg" style={{ height: '8px' }}>
-                    <div className="progress-bar-fill" style={{ width: `${area.progreso}%`, backgroundColor: area.color }}></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
 
         </div>
       </div>
