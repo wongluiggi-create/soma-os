@@ -13,7 +13,6 @@ const Configuracion = ({ userName, setUserName, avatarUrl, setAvatarUrl, categor
   const [notificaciones, setNotificaciones] = useState({
     habitos: true,
     cursos: true,
-    areas: true,
     proyectos: true,
     notas: false
   });
@@ -472,13 +471,6 @@ const Configuracion = ({ userName, setUserName, avatarUrl, setAvatarUrl, categor
                   <h4>Cursos y Clases</h4><p>Alertas de módulos pendientes y tareas.</p>
                 </div>
                 <label className="switch"><input type="checkbox" checked={notificaciones.cursos} onChange={() => toggleNotificacion('cursos')} /><span className="slider"></span></label>
-              </div>
-              
-              <div className="notification-item">
-                <div className="notif-info">
-                  <h4>Áreas de Vida</h4><p>Resumen semanal de progreso de áreas.</p>
-                </div>
-                <label className="switch"><input type="checkbox" checked={notificaciones.areas} onChange={() => toggleNotificacion('areas')} /><span className="slider"></span></label>
               </div>
               
               <div className="notification-item">

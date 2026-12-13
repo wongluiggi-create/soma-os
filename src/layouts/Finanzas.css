@@ -242,6 +242,25 @@
 .donut-legend-pct { color: var(--text-secondary); font-size: 0.75rem; white-space: nowrap; }
 .chart-empty { color: var(--text-secondary); font-size: 0.85rem; font-style: italic; padding: 1rem 0; margin: 0; }
 
+/* ── Presupuesto del mes ─────────────────────────── */
+.presupuesto-list { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 1rem; }
+.presupuesto-row { display: flex; flex-direction: column; gap: 0.35rem; }
+.presupuesto-row-header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; font-size: 0.82rem; }
+.presupuesto-cat { color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.presupuesto-montos { color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.presupuesto-alerta { font-size: 0.72rem; color: var(--soma-orange); }
+.presupuesto-total { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.85rem; color: var(--text-primary); border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 0.8rem; font-variant-numeric: tabular-nums; }
+
+.modal-ayuda { font-size: 0.82rem; color: var(--text-secondary); margin: -0.5rem 0 1.2rem; line-height: 1.4; }
+.presupuesto-modal-list { max-height: 50vh; overflow-y: auto; gap: 0.6rem; margin-bottom: 1rem; padding-right: 0.25rem; }
+.presupuesto-modal-row { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 0.8rem; }
+.presupuesto-modal-row label { font-size: 0.88rem; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presupuesto-modal-row input { background-color: var(--bg-main); border: 1px solid rgba(255,255,255,0.1); padding: 0.55rem 0.7rem; border-radius: 6px; color: var(--text-primary); font-family: inherit; text-align: right; }
+.presupuesto-modal-row input:focus { outline: none; border-color: var(--soma-orange); }
+
+/* ── Deudas ──────────────────────────────────────── */
+.deuda-pagada-badge { font-size: 0.72rem; color: var(--soma-purple); background: rgba(162,146,197,0.12); border: 1px solid rgba(162,146,197,0.3); border-radius: 4px; padding: 0.1rem 0.45rem; white-space: nowrap; }
+
 /* ── Deseo: progreso de cuotas mejorado ──────────── */
 .deseo-progreso-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; }
 .deseo-pendiente-badge { font-size: 0.72rem; color: var(--soma-orange); background: rgba(240,127,18,0.1); border: 1px solid rgba(240,127,18,0.2); border-radius: 4px; padding: 0.1rem 0.45rem; white-space: nowrap; }

@@ -1,0 +1,67 @@
+/* ── Bienestar: registro emocional mensual ───────── */
+.bienestar-nav { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.5rem; }
+
+.bienestar-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; align-items: start; }
+@media (max-width: 1024px) { .bienestar-grid { grid-template-columns: 1fr; } }
+.bienestar-lateral { display: flex; flex-direction: column; gap: 2rem; min-width: 0; }
+
+.bienestar-form { display: flex; flex-direction: column; gap: 1.75rem; }
+.bienestar-bloque h3 { margin: 0 0 0.8rem; font-size: 1rem; font-weight: 500; color: var(--text-primary); }
+.bienestar-hint { font-size: 0.75rem; color: var(--text-secondary); font-weight: 400; margin-left: 0.5rem; }
+
+.animo-opciones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
+.animo-btn { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.75rem 0.25rem; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; cursor: pointer; transition: all 0.2s; font-family: inherit; }
+.animo-btn:hover { border-color: rgba(255,255,255,0.25); }
+.animo-btn.active { border-color: var(--soma-yellow); background: rgba(253,200,21,0.08); }
+.animo-emoji { font-size: 1.8rem; line-height: 1; filter: grayscale(0.6); transition: filter 0.2s; }
+.animo-btn.active .animo-emoji, .animo-btn:hover .animo-emoji { filter: none; }
+.animo-label { font-size: 0.75rem; color: var(--text-secondary); }
+.animo-btn.active .animo-label { color: var(--text-primary); }
+
+.escala-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.escala-btn { flex: 1; min-width: 70px; background: transparent; border: 1px solid rgba(255,255,255,0.12); color: var(--text-secondary); padding: 0.45rem 0.6rem; border-radius: 6px; font-size: 0.82rem; cursor: pointer; transition: all 0.2s; font-family: inherit; }
+.escala-btn:hover { border-color: rgba(255,255,255,0.3); color: var(--text-primary); }
+.escala-btn.active { border-color: var(--soma-orange); color: var(--soma-orange); background: rgba(240,127,18,0.08); }
+
+.areas-grid { display: flex; flex-direction: column; gap: 0.55rem; }
+.area-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.area-nombre { font-size: 0.9rem; color: var(--text-primary); }
+.area-puntos { display: flex; gap: 0.35rem; }
+.punto-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.02); color: var(--text-secondary); font-size: 0.75rem; cursor: pointer; transition: all 0.15s; font-family: inherit; }
+.punto-btn:hover { border-color: var(--soma-purple); }
+.punto-btn.lleno { background: rgba(162,146,197,0.25); border-color: rgba(162,146,197,0.5); color: var(--text-primary); }
+.punto-btn.active { background: var(--soma-purple); border-color: var(--soma-purple); color: var(--bg-main); font-weight: 600; }
+
+.bienestar-textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 90px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: var(--text-primary); padding: 0.75rem; font-family: inherit; font-size: 0.9rem; line-height: 1.5; }
+.bienestar-textarea:focus { outline: none; border-color: var(--soma-orange); }
+
+.bienestar-acciones { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 1.25rem; }
+.bienestar-estado { font-size: 0.82rem; color: var(--text-secondary); }
+.bienestar-estado.guardado { color: var(--soma-purple); }
+.bienestar-estado.cambios { color: var(--soma-yellow); }
+.bienestar-estado.error { color: #ff8080; }
+
+/* Evolución */
+.evolucion-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.25rem; margin-top: 1rem; height: 150px; }
+.evolucion-col { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; background: none; border: 1px solid transparent; border-radius: 6px; padding: 0.2rem 0; cursor: pointer; font-family: inherit; min-width: 0; }
+.evolucion-col:hover { background: rgba(255,255,255,0.04); }
+.evolucion-col.activa { border-color: rgba(253,200,21,0.4); }
+.evolucion-emoji { font-size: 0.85rem; height: 1rem; line-height: 1rem; }
+.evolucion-barras { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.evolucion-barra { width: 5px; border-radius: 2px 2px 0 0; min-height: 2px; transition: height 0.4s ease; }
+.evolucion-barra.animo { background: var(--soma-yellow); }
+.evolucion-barra.energia { background: var(--soma-purple); }
+.evolucion-mes { font-size: 0.62rem; color: var(--text-secondary); }
+.evolucion-leyenda { display: flex; gap: 1rem; margin-top: 0.75rem; font-size: 0.75rem; color: var(--text-secondary); }
+.evolucion-leyenda .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 0.3rem; }
+.evolucion-leyenda .dot.animo { background: var(--soma-yellow); }
+.evolucion-leyenda .dot.energia { background: var(--soma-purple); }
+
+/* Historial */
+.historial-meses { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; }
+.historial-mes { display: flex; align-items: flex-start; gap: 0.75rem; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 0.7rem 0.8rem; cursor: pointer; color: var(--text-primary); font-family: inherit; transition: background 0.2s; }
+.historial-mes:hover { background: rgba(255,255,255,0.06); }
+.historial-mes.activo { border-color: rgba(253,200,21,0.4); }
+.historial-mes-emoji { font-size: 1.4rem; line-height: 1; }
+.historial-mes-info { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; font-size: 0.85rem; }
+.historial-mes-texto { color: var(--text-secondary); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

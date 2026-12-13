@@ -1907,3 +1907,14 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+/* --- LISTA SIMPLE DE EJERCICIOS POR RUTINA --- */
+.ejercicios-lista { margin-top: 0.9rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.ejercicios-vacio { margin: 0; font-size: 0.78rem; color: var(--text-secondary); }
+.ejercicio-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.6rem; border-radius: 7px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); }
+.ejercicio-nombre { font-size: 0.88rem; color: var(--text-primary); }
+.ejercicio-detalle { font-size: 0.78rem; color: var(--soma-yellow); font-variant-numeric: tabular-nums; }
+.ejercicio-borrar { margin-left: auto; font-size: 0.9rem; padding: 0.05rem 0.35rem; }
+.ejercicio-form { display: flex; gap: 0.4rem; margin-top: 0.25rem; }
+.ejercicio-form input { flex: 1; min-width: 0; padding: 0.35rem 0.55rem; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: var(--text-primary); font-family: inherit; font-size: 0.8rem; }
+.ejercicio-form input:focus { outline: none; border-color: var(--soma-orange); }
+.ejercicio-form .ejercicio-form-detalle { flex: 0 0 72px; }
